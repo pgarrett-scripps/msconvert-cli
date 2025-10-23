@@ -1,6 +1,6 @@
 [project]
 name = "msconvert-cli"
-version = "0.5.0"
+version = "0.6.0"
 description = "Python wrapper for ProteoWizard msconvert with Docker support and preset configs"
 authors = [{ name = "Patrick Garrett", email = "pgarrett@scripps.edu" }]
 readme = "README.md"
