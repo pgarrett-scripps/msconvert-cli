@@ -122,8 +122,11 @@ wheels = [
 
 [[package]]
 name = "msconvert-cli"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "." }
+dependencies = [
+    { name = "typing-extensions", marker = "python_full_version < '3.11'" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -137,6 +140,7 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [{ name = "typing-extensions", marker = "python_full_version < '3.11'", specifier = ">=4.0.0" }]
 
 [package.metadata.requires-dev]
 dev = [

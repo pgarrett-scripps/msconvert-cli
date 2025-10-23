@@ -1,10 +1,15 @@
 """Preset configurations for msconvert."""
 
 import importlib.resources
+import sys
 from enum import Enum
 from importlib.resources import as_file
 from pathlib import Path
-from typing import Self
+
+if sys.version_info >= (3, 11):
+    from typing import Self
+else:
+    from typing_extensions import Self
 
 
 class PresetConfig(Enum):

@@ -1,11 +1,14 @@
 [project]
 name = "msconvert-cli"
-version = "0.3.0"
+version = "0.4.0"
 description = "Python wrapper for ProteoWizard msconvert with Docker support and preset configs"
 authors = [{ name = "Patrick Garrett", email = "pgarrett@scripps.edu" }]
 readme = "README.md"
 keywords = ['mass-spectrometry', 'proteomics', 'msconvert', 'proteowizard', 'docker']
 requires-python = ">=3.9,<4.0"
+dependencies = [
+    "typing-extensions>=4.0.0; python_version < '3.11'",
+]
 classifiers = [
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
