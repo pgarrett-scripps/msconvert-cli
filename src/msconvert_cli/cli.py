@@ -36,6 +36,11 @@ def create_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--log", type=Path, help="Path to log file (appends if exists)")
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose logging (debug level)")
+    parser.add_argument(
+        "--docker-image",
+        type=str,
+        help="Docker image to use (default: proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:latest)",
+    )
 
     # Preset config group - mutually exclusive
     preset_group = parser.add_mutually_exclusive_group()
@@ -74,6 +79,8 @@ def cli() -> None:
     logger.info(f"Input paths: {[str(p) for p in args.inputs]}")
     logger.info(f"Output directory: {args.output_dir}")
     logger.info(f"Workers: {args.workers}")
+    if args.docker_image:
+        logger.info(f"Docker image: {args.docker_image}")
 
     # Determine config path
     config_path = None
@@ -108,7 +115,7 @@ def cli() -> None:
     logger.info(f"{'=' * 60}")
 
     # Find and convert files
-    converter = SimplePWizConverter(logger)
+    converter = SimplePWizConverter(logger, args.docker_image)
     files = converter.find_files(args.inputs)
 
     if not files:

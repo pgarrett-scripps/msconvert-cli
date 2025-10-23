@@ -54,6 +54,9 @@ mscli /data/*.raw -o /output --blitzff --workers 4
 # Verbose logging to custom file
 mscli /data/*.raw -o /output --sage -v --log conversion.log
 
+# Use a specific Docker image version
+mscli /data/*.raw -o /output --sage --docker-image proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:3.0.23310
+
 # Pass additional msconvert arguments
 mscli data.raw -o /output --filter "peakPicking vendor msLevel=1"
 ```

@@ -30,11 +30,12 @@ class SimplePWizConverter:
         ".t2d",
     })
 
-    DOCKER_IMAGE = "proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses"
+    DEFAULT_DOCKER_IMAGE = "proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:latest"
 
-    def __init__(self, logger: logging.Logger | None = None):
-        """Initialize converter with optional logger."""
+    def __init__(self, logger: logging.Logger | None = None, docker_image: str | None = None):
+        """Initialize converter with optional logger and Docker image."""
         self.logger = logger or logging.getLogger(__name__)
+        self.docker_image = docker_image or self.DEFAULT_DOCKER_IMAGE
 
     def find_files(self, paths: list[Path]) -> list[Path]:
         """Find all supported mass spec files from input paths."""
@@ -93,7 +94,7 @@ class SimplePWizConverter:
         cmd.extend(["-v", f"{output_dir}:/output"])
 
         # Add image and command
-        cmd.extend([self.DOCKER_IMAGE, "wine", "msconvert"])
+        cmd.extend([self.docker_image, "wine", "msconvert"])
 
         # Add input files with Docker paths
         for file_path in files:
@@ -259,5 +260,4 @@ class SimplePWizConverter:
         else:
             self.logger.error("Some files failed")
 
-        return all_success
         return all_success

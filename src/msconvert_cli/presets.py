@@ -4,6 +4,7 @@ import importlib.resources
 from enum import Enum
 from importlib.resources import as_file
 from pathlib import Path
+from typing import Self
 
 
 class PresetConfig(Enum):
@@ -20,7 +21,7 @@ class PresetConfig(Enum):
         self.description = description
 
     @classmethod
-    def from_name(cls, name: str) -> "PresetConfig" | None:
+    def from_name(cls, name: str) -> Self | None:
         """Get preset by name (case-insensitive)."""
         for preset in cls:
             if preset.name.lower() == name.lower():
