@@ -51,6 +51,15 @@ mscli file1.raw file2.raw -o /output -c my_config.txt
 # Parallel conversion (4 workers, 1 file per worker)
 mscli /data/*.raw -o /output --blitzff --workers 4
 
+# Parallel conversion with resource limits
+mscli /data/*.raw -o /output --sage --workers 4 --worker-cores 2.0 --worker-memory 4g
+
+# Limit memory and disable swap
+mscli /data/*.raw -o /output --sage --worker-memory 4g --worker-swap 4g
+
+# Increase shared memory for large files
+mscli /data/*.raw -o /output --sage --worker-shm-size 2g
+
 # Verbose logging to custom file
 mscli /data/*.raw -o /output --sage -v --log conversion.log
 
@@ -59,6 +68,25 @@ mscli /data/*.raw -o /output --sage --docker-image proteowizard/pwiz-skyline-i-a
 
 # Pass additional msconvert arguments
 mscli data.raw -o /output --filter "peakPicking vendor msLevel=1"
+```
+
+## Docker Resource Limits
+
+You can control resource allocation for each worker container:
+
+- `--worker-cores`: CPU cores per container (e.g., `2.0`, `0.5`)
+- `--worker-memory`: RAM limit (e.g., `4g`, `2048m`)
+- `--worker-swap`: Swap limit (e.g., `1g`). Set equal to memory to disable swap.
+- `--worker-shm-size`: Shared memory size (default: `512m`). Increase for large files.
+
+Example with all limits:
+```bash
+mscli /data/*.raw -o /output --sage \
+  --workers 4 \
+  --worker-cores 2.0 \
+  --worker-memory 4g \
+  --worker-swap 4g \
+  --worker-shm-size 1g
 ```
 
 ## Logging

@@ -32,10 +32,22 @@ class SimplePWizConverter:
 
     DEFAULT_DOCKER_IMAGE = "proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:latest"
 
-    def __init__(self, logger: logging.Logger | None = None, docker_image: str | None = None):
-        """Initialize converter with optional logger and Docker image."""
+    def __init__(
+        self,
+        logger: logging.Logger | None = None,
+        docker_image: str | None = None,
+        worker_cores: float | None = None,
+        worker_memory: str | None = None,
+        worker_swap: str | None = None,
+        worker_shm_size: str | None = None,
+    ):
+        """Initialize converter with optional logger and Docker settings."""
         self.logger = logger or logging.getLogger(__name__)
         self.docker_image = docker_image or self.DEFAULT_DOCKER_IMAGE
+        self.worker_cores = worker_cores
+        self.worker_memory = worker_memory
+        self.worker_swap = worker_swap
+        self.worker_shm_size = worker_shm_size
 
     def find_files(self, paths: list[Path]) -> list[Path]:
         """Find all supported mass spec files from input paths."""
@@ -75,6 +87,21 @@ class SimplePWizConverter:
     ) -> list[str]:
         """Build complete Docker command with volume mounts."""
         cmd = ["docker", "run", "--rm"]
+
+        # Add resource limits
+        if self.worker_cores:
+            cmd.extend(["--cpus", str(self.worker_cores)])
+
+        if self.worker_memory:
+            cmd.extend(["--memory", self.worker_memory])
+
+        if self.worker_swap:
+            # Docker expects memory-swap to be total (memory + swap)
+            # If user wants to disable swap, they should set it equal to memory
+            cmd.extend(["--memory-swap", self.worker_swap])
+
+        if self.worker_shm_size:
+            cmd.extend(["--shm-size", self.worker_shm_size])
 
         # Mount input directories
         input_dirs = self.get_unique_directories(files)

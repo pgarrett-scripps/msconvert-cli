@@ -42,6 +42,29 @@ def create_parser() -> argparse.ArgumentParser:
         help="Docker image to use (default: proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:latest)",
     )
 
+    # Docker resource limits
+    parser.add_argument(
+        "--worker-cores",
+        type=float,
+        help="CPU cores per worker container (e.g., 2.0, 0.5)",
+    )
+    parser.add_argument(
+        "--worker-memory",
+        type=str,
+        help="Memory limit per worker container (e.g., '4g', '2048m')",
+    )
+    parser.add_argument(
+        "--worker-swap",
+        type=str,
+        help="Swap memory limit per worker container (e.g., '1g', '512m'). Set to same as memory to disable swap.",
+    )
+    parser.add_argument(
+        "--worker-shm-size",
+        type=str,
+        default="512m",
+        help="Shared memory size per worker container (default: 512m). Important for Wine operations.",
+    )
+
     # Preset config group - mutually exclusive
     preset_group = parser.add_mutually_exclusive_group()
 
@@ -81,6 +104,13 @@ def cli() -> None:
     logger.info(f"Workers: {args.workers}")
     if args.docker_image:
         logger.info(f"Docker image: {args.docker_image}")
+    if args.worker_cores:
+        logger.info(f"Worker cores: {args.worker_cores}")
+    if args.worker_memory:
+        logger.info(f"Worker memory: {args.worker_memory}")
+    if args.worker_swap:
+        logger.info(f"Worker swap: {args.worker_swap}")
+    logger.info(f"Worker shared memory: {args.worker_shm_size}")
 
     # Determine config path
     config_path = None
@@ -115,7 +145,14 @@ def cli() -> None:
     logger.info(f"{'=' * 60}")
 
     # Find and convert files
-    converter = SimplePWizConverter(logger, args.docker_image)
+    converter = SimplePWizConverter(
+        logger=logger,
+        docker_image=args.docker_image,
+        worker_cores=args.worker_cores,
+        worker_memory=args.worker_memory,
+        worker_swap=args.worker_swap,
+        worker_shm_size=args.worker_shm_size,
+    )
     files = converter.find_files(args.inputs)
 
     if not files:
