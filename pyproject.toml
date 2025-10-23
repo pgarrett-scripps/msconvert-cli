@@ -49,10 +49,6 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/msconvert_cli"]
 
-[tool.hatch.build.targets.wheel.force-include]
-"src/msconvert_cli/configs" = "msconvert_cli/configs"
-
-
 
 [tool.mypy]
 files = ["src"]
@@ -122,5 +118,4 @@ ignore = [
 "src/msconvert_cli/converter.py" = ["C901"]  # _run_single_batch complexity is acceptable for error handling
 
 [tool.ruff.format]
-
 preview = true
