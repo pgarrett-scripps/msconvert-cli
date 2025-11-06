@@ -9,6 +9,12 @@ files (`.raw`, `.wiff`, `.d`, etc.) to mzML/MGF/... formats with parallel proces
 pip install msconvert-cli
 ```
 
+**Recommended:** Install with [pipx](https://pipx.pypa.io/) for isolated environments:
+
+```bash
+pipx install msconvert-cli
+```
+
 **Requirements:** Docker must be installed and running.
 
 ## Quick Start
