@@ -1,27 +1,22 @@
 name: Main
-
 on:
   push:
     branches:
       - main
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
       - name: Check out
         uses: actions/checkout@v4
-
       - uses: actions/cache@v4
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
-
       - name: Set up the environment
         uses: ./.github/actions/setup-python-env
-
       - name: Run checks
         run: make check
 
@@ -29,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.9", "3.12"]
       fail-fast: false
     defaults:
       run:
@@ -42,6 +37,17 @@ jobs:
         uses: ./.github/actions/setup-python-env
         with:
           python-version: ${{ matrix.python-version }}
+
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
+      - name: Verify uv installation
+        run: uv --version
+
+      - name: Sync dependencies
+        run: uv sync --frozen
 
       - name: Run tests
         run: uv run python -m pytest tests

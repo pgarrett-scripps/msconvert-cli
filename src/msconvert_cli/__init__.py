@@ -1,6 +1,6 @@
 """msconvert-cli: Python wrapper for ProteoWizard msconvert with Docker support."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 from .converter import SimplePWizConverter
 from .presets import PresetConfig

@@ -24,6 +24,15 @@ test: ## Test the code with pytest
 	@echo "🚀 Testing code: Running pytest"
 	@uv run python -m pytest --doctest-modules
 
+.PHONY: ci
+ci: check test ## Run CI checks locally (equivalent to GitHub Actions)
+	@echo "✅ All CI checks passed!"
+
+.PHONY: act
+act: ## Run only the tests job locally with act
+	@echo "🚀 Running tests job locally with act"
+	@act -j tests-and-type-check --container-architecture linux/amd64 -P ubuntu-latest=catthehacker/ubuntu:act-latest
+
 .PHONY: build
 build: clean-build ## Build wheel file
 	@echo "🚀 Creating wheel file"

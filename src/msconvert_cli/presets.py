@@ -35,7 +35,9 @@ class PresetConfig(Enum):
 def get_preset_config_path(preset: PresetConfig) -> Path | None:
     """Get path to a preset config file."""
     try:
-        config_file = importlib.resources.files("msconvert_cli").joinpath("configs", f"{preset.config_file}.txt")
+        config_file = (
+            importlib.resources.files("msconvert_cli").joinpath("configs").joinpath(f"{preset.config_file}.txt")
+        )
         return as_file(config_file).__enter__()
     except (FileNotFoundError, ModuleNotFoundError, AttributeError):
         return None
