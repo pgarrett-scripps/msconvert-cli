@@ -16,6 +16,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from . import __version__
 from .converter import SimplePWizConverter
 from .logging_config import setup_logging
 from .presets import PresetConfig, get_preset_config_path
@@ -34,6 +35,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-w", "--workers", type=int, default=1, help="Number of parallel Docker containers to run (default: 1)"
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--log", type=Path, help="Path to log file (appends if exists)")
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose logging (debug level)")
     parser.add_argument(

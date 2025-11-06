@@ -4,6 +4,12 @@ install: ## Install the virtual environment and install the pre-commit hooks
 	@uv sync
 	@uv run pre-commit install
 
+.PHONY: format
+format: ## Format code with ruff
+	@echo "🚀 Formatting code: Running ruff"
+	@uv run ruff check --fix
+	@uv run ruff format
+
 .PHONY: check
 check: ## Run code quality tools.
 	@echo "🚀 Checking lock file consistency with 'pyproject.toml'"

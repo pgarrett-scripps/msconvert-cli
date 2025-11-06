@@ -5,7 +5,10 @@ description = "Python wrapper for ProteoWizard msconvert with Docker support and
 authors = [{ name = "Patrick Garrett", email = "pgarrett@scripps.edu" }]
 readme = "README.md"
 keywords = ['mass-spectrometry', 'proteomics', 'msconvert', 'proteowizard', 'docker']
-requires-python = ">=3.11,<4.0"
+requires-python = ">=3.9,<4.0"
+dependencies = [
+    "typing-extensions>=4.0.0",
+]
 
 classifiers = [
     "Intended Audience :: Science/Research",
@@ -62,6 +65,31 @@ show_error_codes = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["msconvert_cli"]
+omit = [
+    "*/tests/*",
+    "*/__pycache__/*",
+    "*/site-packages/*",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "if self.debug:",
+    "if __name__ == .__main__.:",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if 0:",
+    "if False:",
+    "class .*\\bProtocol\\):",
+    "@(abc\\.)?abstractmethod",
+]
+show_missing = true
+precision = 2
 
 [tool.ruff]
 target-version = "py39"
