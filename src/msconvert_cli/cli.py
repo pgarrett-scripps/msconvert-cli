@@ -39,6 +39,11 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument("--log", type=Path, help="Path to log file (appends if exists)")
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose logging (debug level)")
     parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print Docker commands that would be run without executing them",
+    )
+    parser.add_argument(
         "--docker-image",
         type=str,
         help="Docker image to use (default: proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:latest)",
@@ -147,6 +152,9 @@ def cli() -> None:
     logger.info(f"{'=' * 60}")
 
     # Find and convert files
+    if args.dry_run:
+        print("[DRY RUN] No files will be converted")
+
     converter = SimplePWizConverter(
         logger=logger,
         docker_image=args.docker_image,
@@ -154,6 +162,7 @@ def cli() -> None:
         worker_memory=args.worker_memory,
         worker_swap=args.worker_swap,
         worker_shm_size=args.worker_shm_size,
+        dry_run=args.dry_run,
     )
     files = converter.find_files(args.inputs)
 

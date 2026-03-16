@@ -34,15 +34,9 @@ Issues = "https://github.com/pgarrett-scripps/msconvert-cli/issues"
 [dependency-groups]
 dev = [
     "pytest>=7.2.0",
-    "pre-commit>=2.20.0",
     "tox-uv>=1.11.3",
-    "mypy>=0.991",
+    "ty>=0.0.1a1",
     "ruff>=0.11.5",
-]
-
-[tool.uv]
-dev-dependencies = [
-    "msconvert-cli",  # This makes uv sync install it in editable mode
 ]
 
 [build-system]
@@ -56,15 +50,8 @@ path = "src/msconvert_cli/__init__.py"
 packages = ["src/msconvert_cli"]
 
 
-[tool.mypy]
-files = ["src"]
-disallow_untyped_defs = true
-disallow_any_unimported = true
-no_implicit_optional = true
-check_untyped_defs = true
-warn_return_any = true
-warn_unused_ignores = true
-show_error_codes = true
+[tool.ty.environment]
+python-version = "3.9"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

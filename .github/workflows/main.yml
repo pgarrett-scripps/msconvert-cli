@@ -11,10 +11,6 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/pre-commit
-          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: Set up the environment
         uses: ./.github/actions/setup-python-env
       - name: Run checks
@@ -53,4 +49,4 @@ jobs:
         run: uv run python -m pytest tests
 
       - name: Check typing
-        run: uv run mypy
+        run: uv run ty check src

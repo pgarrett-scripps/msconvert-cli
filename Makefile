@@ -1,8 +1,7 @@
 .PHONY: install
-install: ## Install the virtual environment and install the pre-commit hooks
+install: ## Install the virtual environment
 	@echo "🚀 Creating virtual environment using uv"
 	@uv sync
-	@uv run pre-commit install
 
 .PHONY: format
 format: ## Format code with ruff
@@ -14,10 +13,11 @@ format: ## Format code with ruff
 check: ## Run code quality tools.
 	@echo "🚀 Checking lock file consistency with 'pyproject.toml'"
 	@uv lock --locked
-	@echo "🚀 Linting code: Running pre-commit"
-	@uv run pre-commit run -a
-	@echo "🚀 Static type checking: Running mypy"
-	@uv run mypy
+	@echo "🚀 Linting code: Running ruff"
+	@uv run ruff check
+	@uv run ruff format --check
+	@echo "🚀 Static type checking: Running ty"
+	@uv run ty check src
 
 .PHONY: test
 test: ## Test the code with pytest

@@ -40,8 +40,6 @@ def docker_available() -> bool:
 
 
 # Basic CLI Tests
-
-
 def test_help_command():
     """Test that --help command works without errors."""
     result = subprocess.run(

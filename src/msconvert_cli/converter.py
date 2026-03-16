@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -42,6 +43,7 @@ class SimplePWizConverter:
         worker_memory: str | None = None,
         worker_swap: str | None = None,
         worker_shm_size: str | None = None,
+        dry_run: bool = False,
     ):
         """Initialize converter with optional logger and Docker settings."""
         self.logger = logger or logging.getLogger(__name__)
@@ -50,6 +52,7 @@ class SimplePWizConverter:
         self.worker_memory = worker_memory
         self.worker_swap = worker_swap
         self.worker_shm_size = worker_shm_size
+        self.dry_run = dry_run
 
     def find_files(self, paths: list[Path]) -> list[Path]:
         """Find all supported mass spec files from input paths."""
@@ -147,10 +150,10 @@ class SimplePWizConverter:
         msconvert_args: list[str],
         config_path: Path | None = None,
         batch_num: int | None = None,
-    ) -> tuple[bool, list[Path]]:
-        """Run msconvert for a single batch of files."""
+    ) -> tuple[bool, list[Path], float]:
+        """Run msconvert for a single batch of files. Returns (success, files, elapsed_seconds)."""
         if not files:
-            return True, []
+            return True, [], 0.0
 
         cmd = self._build_docker_command(files, output_dir, msconvert_args, config_path)
 
@@ -163,11 +166,18 @@ class SimplePWizConverter:
         self.logger.debug(f"Command: {' '.join(cmd)}")
         self.logger.debug(f"Files in batch: {[f.name for f in files]}")
 
+        if self.dry_run:
+            print(f"[DRY RUN] Would execute: {' '.join(cmd)}")
+            self.logger.info(f"[DRY RUN] Would execute: {' '.join(cmd)}")
+            return True, files, 0.0
+
         print(f"Running{batch_label}: {len(files)} file(s)")
 
+        start = time.monotonic()
         try:
             result = subprocess.run(cmd, check=True, capture_output=True, text=True)
         except subprocess.CalledProcessError as e:
+            elapsed = time.monotonic() - start
             msg = f"Error{batch_label}: msconvert failed with return code {e.returncode}"
             print(msg, file=sys.stderr)
             self.logger.error(msg)
@@ -185,24 +195,26 @@ class SimplePWizConverter:
             else:
                 self.logger.error("No stderr output available")
 
-            self.logger.error(f"✗ Batch {batch_num} failed")
+            self.logger.error(f"✗ Batch {batch_num} failed ({elapsed:.1f}s)")
             self.logger.error(f"{'=' * 60}")
-            return False, files
+            return False, files, elapsed
         except KeyboardInterrupt:
+            elapsed = time.monotonic() - start
             msg = f"\nInterrupted by user{batch_label}"
             print(msg, file=sys.stderr)
             self.logger.warning(msg)
             self.logger.warning(f"{'=' * 60}")
-            return False, files
+            return False, files, elapsed
         else:
+            elapsed = time.monotonic() - start
             if result.stdout:
                 self.logger.info("msconvert output:")
                 for line in result.stdout.strip().split("\n"):
                     self.logger.info(f"  {line}")
 
-            self.logger.info(f"✓ Batch {batch_num} completed successfully")
+            self.logger.info(f"✓ Batch {batch_num} completed successfully ({elapsed:.1f}s)")
             self.logger.info(f"{'=' * 60}")
-            return result.returncode == 0, files
+            return result.returncode == 0, files, elapsed
 
     def run_msconvert(
         self,
@@ -220,20 +232,31 @@ class SimplePWizConverter:
             return False
 
         output_dir = output_dir.resolve()
-        output_dir.mkdir(parents=True, exist_ok=True)
+        if not self.dry_run:
+            output_dir.mkdir(parents=True, exist_ok=True)
         self.logger.info(f"Output directory: {output_dir}")
+
+        total = len(files)
+        batch_start = time.monotonic()
 
         # Single worker mode
         if workers == 1:
             cmd = self._build_docker_command(files, output_dir, msconvert_args, config_path)
-            print(f"Running: {' '.join(cmd)}")
-            self.logger.info(f"Running single worker mode with {len(files)} files")
+            self.logger.info(f"Running single worker mode with {total} files")
             self.logger.debug(f"Command: {' '.join(cmd)}")
 
+            if self.dry_run:
+                print(f"[DRY RUN] Would execute: {' '.join(cmd)}")
+                self.logger.info(f"[DRY RUN] Would execute: {' '.join(cmd)}")
+                return True
+
+            print(f"Running: {' '.join(cmd)}")
+            start = time.monotonic()
             try:
                 result = subprocess.run(cmd, check=True)
             except subprocess.CalledProcessError as e:
-                msg = f"Error: msconvert failed with return code {e.returncode}"
+                elapsed = time.monotonic() - start
+                msg = f"Error: msconvert failed with return code {e.returncode} ({elapsed:.1f}s)"
                 print(msg, file=sys.stderr)
                 self.logger.error(msg)
                 return False
@@ -243,8 +266,13 @@ class SimplePWizConverter:
                 self.logger.warning(msg)
                 return False
             else:
-                self.logger.info("Conversion completed successfully")
-                return result.returncode == 0
+                elapsed = time.monotonic() - start
+                success = result.returncode == 0
+                status = "succeeded" if success else "failed"
+                summary = f"Conversion {status}: {total} file{'s' if total != 1 else ''} in {elapsed:.1f}s"
+                print(summary)
+                self.logger.info(summary)
+                return success
 
         # Multiple workers mode
         print(f"Using {workers} parallel workers (1 file per worker)")
@@ -252,10 +280,11 @@ class SimplePWizConverter:
         self.logger.info("Note: Wine-based msconvert processes one file at a time for stability")
 
         file_batches = [[f] for f in files]
-        self.logger.info(f"Processing {len(files)} files with up to {workers} concurrent workers")
+        self.logger.info(f"Processing {total} files with up to {workers} concurrent workers")
 
-        all_success = True
-        total = len(file_batches)
+        succeeded: list[str] = []
+        failed: list[str] = []
+        completed = 0
 
         with ThreadPoolExecutor(max_workers=workers) as executor:
             future_to_batch = {
@@ -265,17 +294,22 @@ class SimplePWizConverter:
 
             try:
                 for future in as_completed(future_to_batch):
-                    success, batch_files = future.result()
+                    success, batch_files, elapsed = future.result()
+                    completed += 1
+                    fname = batch_files[0].name
 
                     if success:
-                        msg = f"✓ File {future_to_batch[future] + 1}/{total} completed: {batch_files[0].name}"
+                        elapsed_str = f" — {elapsed:.1f}s" if not self.dry_run else ""
+                        msg = f"✓ [{completed}/{total}] {fname}{elapsed_str}"
                         print(msg)
                         self.logger.info(msg)
+                        succeeded.append(fname)
                     else:
-                        msg = f"✗ File {future_to_batch[future] + 1}/{total} failed: {batch_files[0].name}"
+                        elapsed_str = f" — {elapsed:.1f}s" if not self.dry_run else ""
+                        msg = f"✗ [{completed}/{total}] {fname}{elapsed_str} (failed)"
                         print(msg, file=sys.stderr)
                         self.logger.error(msg)
-                        all_success = False
+                        failed.append(fname)
 
             except KeyboardInterrupt:
                 msg = "\nInterrupted by user - cancelling remaining tasks"
@@ -284,9 +318,19 @@ class SimplePWizConverter:
                 executor.shutdown(wait=False, cancel_futures=True)
                 return False
 
+        total_elapsed = time.monotonic() - batch_start
+        all_success = len(failed) == 0
+
+        print(f"{'=' * 60}")
         if all_success:
-            self.logger.info("All files completed successfully")
+            summary = f"Summary: {len(succeeded)}/{total} succeeded — {total_elapsed:.1f}s total"
+            print(summary)
+            self.logger.info(summary)
         else:
-            self.logger.error("Some files failed")
+            summary = f"Summary: {len(succeeded)}/{total} succeeded, {len(failed)} failed — {total_elapsed:.1f}s total"
+            print(summary, file=sys.stderr)
+            self.logger.error(summary)
+            self.logger.error(f"Failed files: {failed}")
+        print(f"{'=' * 60}")
 
         return all_success

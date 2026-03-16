@@ -1,5 +1,6 @@
 mzML=true
 filter="peakPicking true 1-"
+filter="msLevel 1"
 filter="MS2Deisotope"
 filter="zeroSamples removeExtra"
 filter="threshold absolute 1 most-intense"
