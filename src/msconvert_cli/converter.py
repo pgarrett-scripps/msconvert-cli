@@ -5,10 +5,12 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import re
 import subprocess
 import sys
 import threading
 import time
+import uuid
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -18,6 +20,7 @@ from . import __version__
 from .models import ConversionOutput, ConversionReport
 
 ProgressCallback = Callable[[str, float], None]
+CONTAINER_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
 class SimplePWizConverter:
@@ -126,6 +129,7 @@ class SimplePWizConverter:
         config_path: Path | None = None,
         input_names: dict[Path, str] | None = None,
         read_only_inputs: bool = True,
+        container_name: str | None = None,
     ) -> list[str]:
         """Build a public, reproducible Docker command for one or more acquisitions."""
 
@@ -136,6 +140,10 @@ class SimplePWizConverter:
             if Path(alias).name != alias or alias in {"", ".", ".."}:
                 raise ValueError("Invalid input alias")  # noqa: TRY003
         cmd = ["docker", "run", "--rm"]
+        if container_name:
+            if not CONTAINER_NAME_PATTERN.fullmatch(container_name):
+                raise ValueError("Invalid container name")  # noqa: TRY003
+            cmd.extend(["--name", container_name])
 
         # Add resource limits
         if self.worker_cores:
@@ -216,6 +224,7 @@ class SimplePWizConverter:
         cancel_event: threading.Event | None = None,
         progress: ProgressCallback | None = None,
         validators: Iterable[Callable[[Path], None]] = (),
+        container_name: str | None = None,
     ) -> ConversionReport:
         """Execute a command and return process, output, and checksum metadata."""
 
@@ -238,7 +247,10 @@ class SimplePWizConverter:
                     progress("running", min(0.8, 0.05 + (time.monotonic() - started) / 3600))
                 if cancel_event is not None and cancel_event.is_set():
                     cancelled = True
-                    process.terminate()
+                    if container_name:
+                        self._stop_container(container_name)
+                    if process.poll() is None:
+                        process.terminate()
                     try:
                         stdout, stderr = process.communicate(timeout=10)
                     except subprocess.TimeoutExpired:
@@ -291,6 +303,7 @@ class SimplePWizConverter:
         """Build and execute one isolated acquisition conversion."""
 
         aliases = {source.resolve(): source_name} if source_name else None
+        container_name = f"msconvert-cli-{uuid.uuid4().hex}"
         command = self.build_docker_command(
             [source],
             output_dir,
@@ -298,8 +311,22 @@ class SimplePWizConverter:
             config_path,
             input_names=aliases,
             read_only_inputs=True,
+            container_name=container_name,
         )
-        return self.execute_command(command, output_dir, cancel_event, progress, validators)
+        return self.execute_command(command, output_dir, cancel_event, progress, validators, container_name)
+
+    def _stop_container(self, container_name: str) -> None:
+        """Stop and remove a named conversion container without masking cancellation."""
+
+        self.logger.info(f"Stopping cancelled conversion container: {container_name}")
+        for command in (
+            ["docker", "stop", "--time", "10", container_name],
+            ["docker", "rm", "--force", container_name],
+        ):
+            try:
+                subprocess.run(command, check=False, capture_output=True, text=True, timeout=15)
+            except (OSError, subprocess.TimeoutExpired) as error:
+                self.logger.warning(f"Could not clean up container {container_name}: {error}")
 
     @staticmethod
     def _sha256(path: Path) -> str:

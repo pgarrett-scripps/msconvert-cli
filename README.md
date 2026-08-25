@@ -101,13 +101,14 @@ Applications can build or execute one isolated conversion without invoking the C
 ```python
 from pathlib import Path
 
-from msconvert_cli import SimplePWizConverter
+from msconvert_cli import SimplePWizConverter, validate_output
 
 converter = SimplePWizConverter()
 report = converter.convert_one(
     Path("sample.raw"),
     Path("output"),
     ["--mzML", "--zlib"],
+    validators=[validate_output],
 )
 if not report.succeeded:
     raise RuntimeError(report.stderr)
@@ -115,7 +116,9 @@ for output in report.outputs:
     print(output.path, output.sha256)
 ```
 
-The public report includes the exact command, pinned image, package version, timing, captured logs, created files, byte sizes, and SHA-256 checksums. `convert_one` accepts a cancellation event, a phase progress callback, and output validators. Input and configuration mounts are read-only by default.
+The public report includes the exact command, pinned image, package version, timing, captured logs, created files, byte sizes, and SHA-256 checksums. `convert_one` accepts a cancellation event, a phase progress callback, and output validators. `validate_output` performs dependency-free sanity checks for mzML, MGF, gzip-compressed output, and other non-empty files. Input and configuration mounts are read-only by default.
+
+Controlled conversions use a unique Docker container name. Cancelling a conversion explicitly stops and removes its container before terminating the Docker client process.
 
 ## Development
 

@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Public `build_docker_command`, `convert_one`, and `execute_command` library methods
 - Structured conversion reports with output checksums, timing, logs, command metadata, and tool version
 - Cancellation events, phase progress callbacks, and output validation hooks
+- Dependency-free validators for mzML, MGF, gzip-compressed output, and non-empty files
+- Named-container cleanup that stops and removes controlled Docker conversions on cancellation
 - Atomic discovery for `.d` and other vendor acquisition directories
 - Type hint support marker (`py.typed`) for downstream type checking
 - `--version` flag to display version information
