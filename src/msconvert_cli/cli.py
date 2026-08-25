@@ -46,7 +46,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--docker-image",
         type=str,
-        help="Docker image to use (default: proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:latest)",
+        help="Docker image to use. The default is pinned for reproducibility.",
     )
 
     # Docker resource limits

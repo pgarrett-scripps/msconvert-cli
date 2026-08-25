@@ -84,13 +84,38 @@ mscli /data/*.raw -o ./output --sage \
 
 # Specific Docker image version
 mscli data.raw -o ./output --sage \
-  --docker-image proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:3.0.23310
+  --docker-image proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:3.0.26121-ed8dc8a
 ```
 
 ## Supported Formats
 
 `.raw`, `.wiff`, `.wiff2`, `.d`, `.baf`, `.fid`, `.yep`, `.tsf`, `.tdf`, `.mbi`, `.lcd`, `.ms`, `.cms1`,
 `.ms1`, `.cms2`, `.ms2`, `.t2d`
+
+Vendor directories such as `.d` acquisitions are discovered and passed to ProteoWizard as one atomic input.
+
+## Library API
+
+Applications can build or execute one isolated conversion without invoking the CLI parser:
+
+```python
+from pathlib import Path
+
+from msconvert_cli import SimplePWizConverter
+
+converter = SimplePWizConverter()
+report = converter.convert_one(
+    Path("sample.raw"),
+    Path("output"),
+    ["--mzML", "--zlib"],
+)
+if not report.succeeded:
+    raise RuntimeError(report.stderr)
+for output in report.outputs:
+    print(output.path, output.sha256)
+```
+
+The public report includes the exact command, pinned image, package version, timing, captured logs, created files, byte sizes, and SHA-256 checksums. `convert_one` accepts a cancellation event, a phase progress callback, and output validators. Input and configuration mounts are read-only by default.
 
 ## Development
 

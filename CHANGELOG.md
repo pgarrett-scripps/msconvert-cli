@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Public `build_docker_command`, `convert_one`, and `execute_command` library methods
+- Structured conversion reports with output checksums, timing, logs, command metadata, and tool version
+- Cancellation events, phase progress callbacks, and output validation hooks
+- Atomic discovery for `.d` and other vendor acquisition directories
 - Type hint support marker (`py.typed`) for downstream type checking
 - `--version` flag to display version information
 - Coverage configuration in `pyproject.toml`
@@ -17,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docker availability detection in tests
 
 ### Changed
+- Input and preset mounts are read-only by default
+- The default ProteoWizard image is pinned to `3.0.26121-ed8dc8a`
 - Python version requirement changed from `>=3.11` to `>=3.9` for wider compatibility
 - Using `typing_extensions` for better Python 3.9+ support
 - Added `from __future__ import annotations` for PEP 563 postponed evaluation

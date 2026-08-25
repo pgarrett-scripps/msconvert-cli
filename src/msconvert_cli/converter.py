@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import os
 import subprocess
 import sys
+import threading
 import time
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from typing import Callable
+
+from . import __version__
+from .models import ConversionOutput, ConversionReport
+
+ProgressCallback = Callable[[str, float], None]
 
 
 class SimplePWizConverter:
@@ -33,7 +43,7 @@ class SimplePWizConverter:
         ".t2d",
     })
 
-    DEFAULT_DOCKER_IMAGE = "proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:latest"
+    DEFAULT_DOCKER_IMAGE = "proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:3.0.26121-ed8dc8a"
 
     def __init__(
         self,
@@ -67,12 +77,11 @@ class SimplePWizConverter:
                     msg = f"Warning: {path} has unsupported format"
                     print(msg, file=sys.stderr)
                     self.logger.warning(msg)
+            elif path.is_dir() and path.suffix.lower() in self.SUPPORTED_FORMATS:
+                files.append(path.resolve())
+                self.logger.debug(f"Found vendor acquisition directory: {path}")
             elif path.is_dir():
-                found_files = [
-                    file_path.resolve()
-                    for file_path in path.rglob("*")
-                    if file_path.is_file() and file_path.suffix.lower() in self.SUPPORTED_FORMATS
-                ]
+                found_files = self._discover_directory(path)
                 files.extend(found_files)
                 self.logger.info(f"Found {len(found_files)} files in directory: {path}")
             else:
@@ -82,6 +91,21 @@ class SimplePWizConverter:
 
         return sorted(files)
 
+    def _discover_directory(self, root: Path) -> list[Path]:
+        """Discover acquisitions without descending into vendor bundles."""
+
+        acquisitions: list[Path] = []
+        for current_root, directory_names, file_names in os.walk(root):
+            current = Path(current_root)
+            bundle_names = [name for name in directory_names if Path(name).suffix.lower() in self.SUPPORTED_FORMATS]
+            for name in bundle_names:
+                acquisitions.append((current / name).resolve())
+            directory_names[:] = [name for name in directory_names if name not in bundle_names]
+            acquisitions.extend(
+                (current / name).resolve() for name in file_names if Path(name).suffix.lower() in self.SUPPORTED_FORMATS
+            )
+        return sorted(acquisitions)
+
     @staticmethod
     def get_unique_directories(files: list[Path]) -> set[Path]:
         """Get unique parent directories from file list."""
@@ -90,7 +114,27 @@ class SimplePWizConverter:
     def _build_docker_command(
         self, files: list[Path], output_dir: Path, msconvert_args: list[str], config_path: Path | None = None
     ) -> list[str]:
-        """Build complete Docker command with volume mounts."""
+        """Compatibility wrapper for the public command builder."""
+
+        return self.build_docker_command(files, output_dir, msconvert_args, config_path)
+
+    def build_docker_command(
+        self,
+        files: list[Path],
+        output_dir: Path,
+        msconvert_args: list[str],
+        config_path: Path | None = None,
+        input_names: dict[Path, str] | None = None,
+        read_only_inputs: bool = True,
+    ) -> list[str]:
+        """Build a public, reproducible Docker command for one or more acquisitions."""
+
+        if not files:
+            raise ValueError("Missing input acquisition")  # noqa: TRY003
+        aliases = {path.resolve(): name for path, name in (input_names or {}).items()}
+        for alias in aliases.values():
+            if Path(alias).name != alias or alias in {"", ".", ".."}:
+                raise ValueError("Invalid input alias")  # noqa: TRY003
         cmd = ["docker", "run", "--rm"]
 
         # Add resource limits
@@ -108,19 +152,38 @@ class SimplePWizConverter:
         if self.worker_shm_size:
             cmd.extend(["--shm-size", self.worker_shm_size])
 
-        # Mount input directories
-        input_dirs = self.get_unique_directories(files)
+        resolved_files = [path.resolve() for path in files]
+        aliased_files = {path for path in resolved_files if path in aliases and path.is_file()}
+        input_dirs = self.get_unique_directories([path for path in resolved_files if path not in aliased_files])
         dir_mappings = {
             input_dir: f"/input{i}" if i > 0 else "/input" for i, input_dir in enumerate(sorted(input_dirs))
         }
 
         for input_dir, mount_point in dir_mappings.items():
-            cmd.extend(["-v", f"{input_dir}:{mount_point}"])
+            mount = f"{input_dir}:{mount_point}"
+            if read_only_inputs:
+                mount = f"{mount}:ro"
+            cmd.extend(["-v", mount])
+
+        alias_mappings: dict[Path, str] = {}
+        next_index = len(dir_mappings)
+        for path in sorted(aliased_files):
+            mount_point = f"/input{next_index}" if next_index > 0 else "/input"
+            container_path = f"{mount_point}/{aliases[path]}"
+            mount = f"{path}:{container_path}"
+            if read_only_inputs:
+                mount = f"{mount}:ro"
+            cmd.extend(["-v", mount])
+            alias_mappings[path] = container_path
+            next_index += 1
 
         # Mount config directory if provided
         if config_path:
             config_path = config_path.resolve()
-            cmd.extend(["-v", f"{config_path.parent}:/config"])
+            config_mount = f"{config_path.parent}:/config"
+            if read_only_inputs:
+                config_mount = f"{config_mount}:ro"
+            cmd.extend(["-v", config_mount])
 
         # Mount output directory
         cmd.extend(["-v", f"{output_dir}:/output"])
@@ -129,9 +192,12 @@ class SimplePWizConverter:
         cmd.extend([self.docker_image, "wine", "msconvert"])
 
         # Add input files with Docker paths
-        for file_path in files:
-            docker_dir = dir_mappings[file_path.parent]
-            cmd.append(f"{docker_dir}/{file_path.name}")
+        for file_path in resolved_files:
+            if file_path in alias_mappings:
+                cmd.append(alias_mappings[file_path])
+            else:
+                docker_dir = dir_mappings[file_path.parent]
+                cmd.append(f"{docker_dir}/{file_path.name}")
 
         # Add output and config
         cmd.extend(["-o", "/output"])
@@ -142,6 +208,106 @@ class SimplePWizConverter:
         cmd.extend(msconvert_args)
 
         return cmd
+
+    def execute_command(
+        self,
+        command: list[str],
+        output_dir: Path,
+        cancel_event: threading.Event | None = None,
+        progress: ProgressCallback | None = None,
+        validators: Iterable[Callable[[Path], None]] = (),
+    ) -> ConversionReport:
+        """Execute a command and return process, output, and checksum metadata."""
+
+        output_dir = output_dir.resolve()
+        output_dir.mkdir(parents=True, exist_ok=True)
+        before = {path.resolve() for path in output_dir.rglob("*") if path.is_file()}
+        if progress:
+            progress("started", 0.0)
+        started = time.monotonic()
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        cancelled = False
+        stdout = ""
+        stderr = ""
+        while True:
+            try:
+                stdout, stderr = process.communicate(timeout=0.25)
+                break
+            except subprocess.TimeoutExpired:
+                if progress:
+                    progress("running", min(0.8, 0.05 + (time.monotonic() - started) / 3600))
+                if cancel_event is not None and cancel_event.is_set():
+                    cancelled = True
+                    process.terminate()
+                    try:
+                        stdout, stderr = process.communicate(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        stdout, stderr = process.communicate()
+                    break
+        duration = time.monotonic() - started
+        if progress:
+            progress("validating", 0.9)
+        created = sorted(
+            path.resolve() for path in output_dir.rglob("*") if path.is_file() and path.resolve() not in before
+        )
+        outputs: list[ConversionOutput] = []
+        if process.returncode == 0 and not cancelled:
+            for path in created:
+                for validator in validators:
+                    validator(path)
+                outputs.append(
+                    ConversionOutput(
+                        path=path,
+                        byte_size=path.stat().st_size,
+                        sha256=self._sha256(path),
+                    )
+                )
+        if progress:
+            progress("cancelled" if cancelled else "finished", 1.0)
+        return ConversionReport(
+            return_code=process.returncode if process.returncode is not None else 1,
+            command=tuple(command),
+            image=self.docker_image,
+            tool_version=__version__,
+            duration_seconds=round(duration, 6),
+            stdout=stdout,
+            stderr=stderr,
+            outputs=tuple(outputs),
+            cancelled=cancelled,
+        )
+
+    def convert_one(
+        self,
+        source: Path,
+        output_dir: Path,
+        msconvert_args: list[str],
+        config_path: Path | None = None,
+        source_name: str | None = None,
+        cancel_event: threading.Event | None = None,
+        progress: ProgressCallback | None = None,
+        validators: Iterable[Callable[[Path], None]] = (),
+    ) -> ConversionReport:
+        """Build and execute one isolated acquisition conversion."""
+
+        aliases = {source.resolve(): source_name} if source_name else None
+        command = self.build_docker_command(
+            [source],
+            output_dir,
+            msconvert_args,
+            config_path,
+            input_names=aliases,
+            read_only_inputs=True,
+        )
+        return self.execute_command(command, output_dir, cancel_event, progress, validators)
+
+    @staticmethod
+    def _sha256(path: Path) -> str:
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
 
     def _run_single_batch(
         self,
