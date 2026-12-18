@@ -4,6 +4,7 @@ dynamic = ["version"]
 description = "Python wrapper for ProteoWizard msconvert with Docker support and preset configs"
 authors = [{ name = "Patrick Garrett", email = "pgarrett@scripps.edu" }]
 readme = "README.md"
+license = "MIT"
 keywords = ['mass-spectrometry', 'proteomics', 'msconvert', 'proteowizard', 'docker']
 requires-python = ">=3.9,<4.0"
 dependencies = [
