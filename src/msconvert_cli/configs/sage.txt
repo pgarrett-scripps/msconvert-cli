@@ -1,7 +1,7 @@
 mzML=true
-filter="peakPicking vendor msLevel=1"
-filter="zeroSamples removeExtra"
-filter="metadataFixer
+filter=peakPicking vendor msLevel=1
+filter=zeroSamples removeExtra
+filter=metadataFixer
 32=true
 mz32=true
 inten32=true
