@@ -225,7 +225,7 @@ def test_conversion_with_verbose_logging(temp_output: Path, docker_available: bo
         timeout=120,
     )
 
-    assert result.returncode == 0
+    assert result.returncode == 0, f"stdout: {result.stdout}\nstderr: {result.stderr}"
 
     # Check log file was created
     log_files = list(temp_output.glob("msconvert_*.log"))

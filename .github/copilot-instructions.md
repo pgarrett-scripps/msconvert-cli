@@ -32,7 +32,7 @@ uv run mscli /path/to/data -o ./output --sage # Convert with preset
 ### Testing
 - Tests live in `tests/` - primarily subprocess tests of CLI interface
 - `make test` runs pytest with doctests
-- `tox` for multi-Python version testing (3.9-3.13)
+- `tox` for multi-Python version testing (3.10-3.13)
 
 ## Project-Specific Conventions
 
@@ -69,7 +69,7 @@ uv run mscli /path/to/data -o ./output --sage # Convert with preset
 
 ### Type Hints
 - `mypy --strict` equivalent settings in `pyproject.toml`
-- Python 3.9+ compatibility (use `typing_extensions.Self` for <3.11)
+- Python 3.10+ compatibility (use `typing_extensions.Self` for <3.11)
 - Use `Path` not `str` for file paths
 - Union types: `Type | None` (not Optional)
 
