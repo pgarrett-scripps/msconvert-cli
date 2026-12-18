@@ -1,5 +1,7 @@
 # msconvert-cli
 
+[![PyPI](https://img.shields.io/pypi/v/msconvert-cli)](https://pypi.org/project/msconvert-cli/)
+
 Python CLI wrapper for ProteoWizard's MS-Convert that runs in Docker containers. Convert mass spectrometry
 files (`.raw`, `.wiff`, `.d`, etc.) to mzML/MGF/... formats with parallel processing.
 

@@ -29,7 +29,6 @@ mscli = "msconvert_cli.cli:cli"
 [project.urls]
 Homepage = "https://github.com/pgarrett-scripps/msconvert-cli"
 Repository = "https://github.com/pgarrett-scripps/msconvert-cli"
-Documentation = "https://pgarrett-scripps.github.io/msconvert-cli/"
 Issues = "https://github.com/pgarrett-scripps/msconvert-cli/issues"
 
 [dependency-groups]
