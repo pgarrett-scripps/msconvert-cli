@@ -186,6 +186,7 @@ class SimplePWizConverter:
                 self.logger.error("msconvert stdout before failure:")
                 for line in e.stdout.strip().split("\n"):
                     self.logger.error(f"  {line}")
+                print(f"stdout: {e.stdout}", file=sys.stderr)
 
             if e.stderr:
                 self.logger.error("msconvert stderr:")
